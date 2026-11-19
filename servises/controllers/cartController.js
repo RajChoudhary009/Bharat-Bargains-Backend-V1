@@ -464,7 +464,7 @@ const addProductToCart = async (req, res) => {
 // ======================================================
 
 const getCartProduct = async (req, res) => {
-    console.log("INFO -> GET CART API CALLED");
+    // console.log("INFO -> GET CART API CALLED");
 
     try {
         const userId = req.user && req.user.user_id;

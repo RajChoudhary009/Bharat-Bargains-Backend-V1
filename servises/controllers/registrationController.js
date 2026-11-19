@@ -2,100 +2,174 @@ const registration = require('../models/registration');
 const jwt = require('jsonwebtoken');
 const fast2sms = require('fast-two-sms');
 
-// Your existing code...
+// Token expiry
+const expiresDate = "30d";
+
+// Generate OTP verification token
 const generateJWT = (mobile_num, otp) => {
   const payload = { mobile_num, otp };
-  const secretKey = 'Diwkar@321'; // Replace with your secret key
-  const expirationTime = 90 * 24 * 60 * 60;
-  const token = jwt.sign(payload, secretKey, { expiresIn: expirationTime }); // You can adjust the expiration time
-  return token;
+  const secretKey = process.env.JWT_SECRET;
+  const token = jwt.sign(payload, secretKey, { expiresIn: expiresDate });
+  return token
 };
 
+// Generate 6-digit OTP
 const generateOTP = () => {
-  // Generate a random 6-digit OTP
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-const FAST2SMS_API_KEY = 'jr3OEi8MvxyBd5FeNPGW91Qm0XcgfpHoIbDu4YCLAKawh6Jq2VX29IdZVegDY1iGwKtujmQErPSRA3xN'
+// Fast2SMS API Key
+const FAST2SMS_API_KEY = process.env.FAST2SMS_API_KEY;
+
+// Send OTP
 const sendOTP = async (mobile_num, otp) => {
-  const message = `Your OTP for registration is: ${otp}`;
+  const message = `Your OTP for registration is: ${otp};`
   const response = await fast2sms.sendMessage({ authorization: FAST2SMS_API_KEY, message, numbers: [mobile_num] });
   return response;
 };
 
+
 const login = async (req, res) => {
   const mobile_num = req.body.mobile_num;
-  console.log("num", mobile_num)
+
+  console.log("num", mobile_num);
 
   try {
-    // Check if the user already exists in the database
-    const existingUser = await registration.findOne({ where: { mobile_num: mobile_num } });
+    if (!mobile_num) {
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number is required"
+      });
+    }
 
+    // Check existing user
+    let existingUser = await registration.findOne({ where: { mobile_num } });
+
+    let userId;
+
+    // Create new user if not exists
     if (!existingUser) {
-      // User does not exist in the database; generate OTP, JWT, and send OTP
-      const otp = generateOTP();
-      const token = generateJWT(mobile_num, otp);
-
-      // Save the new user in the database
       const newExistUser = await registration.create({
         name: 'GUEST',
-        mobile_num: mobile_num,
-        email_id: null,
+        mobile_num,
+        email: null,
         gender: null,
-        dob: null,
+        dob: null
       });
 
-
-      const smsResponse = await sendOTP(mobile_num, otp);
-
-      if (smsResponse) {
-        // OTP sent successfully
-        console.log('OTP is successfully sent', otp);
-
-        const user_token = jwt.sign({ user_id: newExistUser.user_id }, process.env.JWT_SECRET, { expiresIn: "60d" })
-        
-        return res.status(200).send({
-          otp,
-          token: token,
-          user_token: user_token,
-          status: 'true'
-        });
-      } else {
-        // Failed to send OTP via SMS
-        console.log('Failed to send OTP via SMS');
-        res.status(500).json({ message: 'Failed to send OTP via SMS' });
-      }
+      userId = newExistUser.user_id;
     } else {
-      // User already exists; send OTP only
-      const otp = generateOTP();
-      const token = generateJWT(mobile_num, otp);
-      const smsResponse = await sendOTP(mobile_num, otp);
-
-      if (smsResponse) {
-        // OTP sent successfully
-        console.log('OTP is successfully sent', otp);
-
-        const user_token = jwt.sign({ user_id: existingUser.user_id }, process.env.JWT_SECRET, { expiresIn: "60d" })
-  
-        return res.status(200).send({
-          otp,
-          token: token,
-          user_token: user_token,
-          status: 'true'
-        });
-        
-      } else {
-        // Failed to send OTP via SMS
-        res.status(500).json({ message: 'Failed to send OTP via SMS' });
-      }
+      userId = existingUser.user_id;
     }
+
+    // Generate OTP
+    const otp = generateOTP();
+
+    // Generate OTP verification token
+    const token = generateJWT(mobile_num, otp);
+
+    // Send OTP
+    const smsResponse = await sendOTP(mobile_num, otp);
+
+    if (!smsResponse) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to send OTP via SMS"
+      });
+    }
+
+    console.log("OTP is successfully sent");
+
+    // Generate user token
+    const payload = {
+      user_id: userId,
+      mobile_num
+    };
+
+    const user_token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: expiresDate });
+
+    return res.status(200).json({
+      otp,
+      token,
+      user_token,
+      status: 'true'
+    });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Internal server error' });
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Internal server error'
+    });
   }
 };
 
+const logedinUser = async (req, res) => {
+  try {
+    const user_id = req.user.user_id;
 
-module.exports = {
-  login
+    const user = await registration.findOne({ where: { user_id } });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found!"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User fetched successfully!",
+      user
+    });
+
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error"
+    });
+  }
+};
+
+const updateUser = async (req, res) => {
+  try {
+    const user_id = req.user.user_id;
+    const { name, email, gender, dob } = req.body;
+
+    const user = await registration.findOne({ where: { user_id } });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found!"
+      });
+    }
+
+    // Update user details
+    user.name = name || user.name;
+    user.email = email || user.email;
+    user.gender = gender || user.gender;
+    user.dob = dob || user.dob;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "User updated successfully!",
+      user
+    });
+
+  } catch (error) {
+    console.log(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error"
+    });
+  }
 }
+
+module.exports = { login, logedinUser, updateUser };

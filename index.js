@@ -1,9 +1,7 @@
 const express = require('express');
 require('dotenv').config();
 var bodyParser = require('body-parser')
-
 const cookieParser = require('cookie-parser')
-
 var cors = require('cors')
 
 const { testDbConnection } = require('./servises/connection/database')

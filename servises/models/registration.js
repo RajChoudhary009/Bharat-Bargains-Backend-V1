@@ -18,8 +18,9 @@ const registration = database.define('registration', {
     allowNull: false,
     unique: true,
   },
-  email_id: {
+  email: {
     type: DataTypes.STRING,
+    unique: true,
   },
   gender: {
     type: DataTypes.STRING,

@@ -1,96 +1,12 @@
 const registration = require('../models/registration')
 const addressUser = require('../models/address')
 
-// const createAddress = async (req, res) => {
-//     const mobileNo = req.user.mobile_num
-//     const addressinfo = await registration.findOne({
-//         where: {
-//             mobile_num: mobileNo
-//         }
-//     });
-//     console.log(addressinfo, "aaaaa")
-//     const userid = addressinfo.user_id; // Adjust this based on your authentication mechanism
-
-//     const {
-//         pincode,
-//         city,
-//         state,
-//         house_flat_office_no,
-//         address,
-//         contact_name,
-//         mobile_num,
-//         address_type,
-//         landmark, // Include landmark in the request body
-//     } = req.body;
-//     console.log(req.body, 'rebnnjxn')
-
-//     // Check if any required field is missing
-//     if (
-//         !pincode ||
-//         !city ||
-//         !state ||
-//         !house_flat_office_no ||
-//         !address ||
-//         !contact_name ||
-//         !mobile_num ||
-//         !address_type
-//     ) {
-//         return res.status(400).json({ error: 'All required fields must be provided.' });
-//     }
-
-//     // Validate specific fields as needed
-//     if (isNaN(pincode)) {
-//         return res.status(400).json({ error: 'Pincode must be a number.' });
-//     }
-
-//     if (isNaN(mobile_num)) {
-//         return res.status(400).json({ error: 'Pincode must be a number.' });
-//     }
-
-//     try {
-//         // All validation passed, proceed to create the address
-//         const addressData = {
-//             pincode,
-//             city,
-//             state,
-//             house_flat_office_no,
-//             address,
-//             contact_name,
-//             mobile_num,
-//             address_type,
-//             user_id:userid
-//         };
-
-//         // Include the optional landmark field if it's provided
-//         if (landmark) {
-//             addressData.landmark = landmark;
-//         }
-
-//         const addressresult = await addressUser.create(addressData)
-//         console.log(addressresult, 'addressresultaddressresult')
-//         res.status(201).json(addressresult);
-//     } catch (err) {
-//         console.error(err);
-//         res.status(500).json({ error: 'Failed to create an address.' });
-//     }
-// }
 const createAddress = async (req, res) => {
-    const mobileNo = req.user.mobile_num;
 
     try {
-        const addressinfo = await registration.findOne({
-            where: { mobile_num: mobileNo }
-        });
-
-        if (!addressinfo) {
-            return res.status(404).json({ error: "User not found." });
-        }
-
-        const userId = addressinfo.user_id;
-
         // Get existing address count for this user
         const existingAddresses = await addressUser.findAll({
-            where: { user_id: userId }
+            where: { user_id: req.user.user_id }
         });
 
         if (existingAddresses.length >= 10) {
@@ -157,23 +73,12 @@ const createAddress = async (req, res) => {
 
 
 const getalladdressinfo = async (req, res) => {
-
     console.log('get address api called')
-    const mobileNo = req.user.mobile_num
-    const addressinfo = await registration.findOne({
-        where: {
-            mobile_num: mobileNo
-        }
-    });
-    // console.log(addressinfo,'addressinfoaddressinfoaddressinfo')
-    const user_id = addressinfo.user_id;
-
 
     try {
-        const userId = user_id; // Adjust this based on your authentication mechanism
         const addressinfo = await addressUser.findAll({
             where: {
-                user_id: userId
+                user_id: req.user.user_id
             }
         })
         if (!addressinfo) {

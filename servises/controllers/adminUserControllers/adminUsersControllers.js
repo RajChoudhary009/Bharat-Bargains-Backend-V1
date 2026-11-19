@@ -10,7 +10,7 @@ const signup = async (req, res) => {
         if (existingUser) {
             return res.status(404).json({ success: false, message: "User allredy exist!" })
         }
-        const hasePassword = bcrypt.hashSync(password, 10)
+        const hasePassword = await bcrypt.hash(password, 10)
         const newUser = await admin_users.create({
             firstName,
             lastName,
@@ -103,7 +103,7 @@ const sellerSignup = async (req, res) => {
         if (existingUser) {
             return res.status(404).json({ success: false, message: "User allredy exist!" })
         }
-        const hasePassword = bcrypt.hashSync(password, 10)
+        const hasePassword = await bcrypt.hash(password, 10)
         const newUser = await admin_users.create({
             firstName,
             lastName,
