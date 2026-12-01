@@ -1,4 +1,4 @@
-const registration = require('../models/registration')
+// const registration = require('../models/registration')
 const addressUser = require('../models/address')
 
 const createAddress = async (req, res) => {
@@ -55,7 +55,7 @@ const createAddress = async (req, res) => {
             contact_name,
             mobile_num,
             address_type,
-            user_id: userId,
+            user_id: req.user.user_id,
         };
 
         if (landmark) {
@@ -97,13 +97,7 @@ const getalladdressinfo = async (req, res) => {
 const editaddress = async (req, res) => {
     console.log("Call Editaddress")
     const addresses_id = req.params.id
-    const mobileNo = req.user.mobile_num
-    const addressinfo = await registration.findOne({
-        where: {
-            mobile_num: mobileNo
-        }
-    });
-    const userId = addressinfo.user_id;
+    const user_id = req.user.user_id;
 
     const {
         pincode,
@@ -116,12 +110,9 @@ const editaddress = async (req, res) => {
         address_type,
         landmark, // Include landmark in the request body
     } = req.body;
-    console.log(req.body)
+    
 
     try {
-        // All validation passed, proceed to update the address
-        const changeId = userId; // Adjust this based on your authentication mechanism
-
         const updateData = {
             pincode,
             city,
@@ -143,24 +134,16 @@ const editaddress = async (req, res) => {
             {
                 where: {
                     addresses_id: addresses_id,
-                    user_id: changeId
+                    user_id: user_id
                 }
-            }, // You might want to include user_id to ensure the address belongs to the user
-            // updateData,
-            // { new: true }
+            }, 
         );
 
         if (!updatedAddress) {
             return res.status(404).json({ error: 'Address not found or you do not have permission to update it.' });
         }
         updatedAddress.set(updateData);
-        //   Object.assign(updatedAddress,updateData);
-
-        // Save the updated address to the database
         await updatedAddress.save();
-
-
-        console.log(updatedAddress, 'updatedAddress');
         res.status(200).json(updatedAddress);
     } catch (err) {
         console.error(err);
@@ -173,20 +156,14 @@ const removeaddress = async (req, res) => {
 
     try {
         const addresses_id = req.params.id
-        const mobileNo = req.user.mobile_num;
+        const user_id = req.user.user_id;
 
-        const addressinfo = await registration.findOne({
-            where: {
-                mobile_num: mobileNo
-            }
-        });
+        // console.log(user_id, 'userId')
+        // console.log(addresses_id, 'addresses_id')
 
-        const userId = addressinfo.user_id; // Adjust this based on your authentication mechanism
-        console.log(userId, 'userId')
-        console.log(addresses_id, 'addresses_id')
         const deleteresult = await addressUser.destroy({
             where: {
-                user_id: userId,
+                user_id: user_id,
                 addresses_id: addresses_id
             }
         })
@@ -194,8 +171,6 @@ const removeaddress = async (req, res) => {
             return res.status(404).json({ error: 'Address not found or you do not have permission to delete it.' });
         }
 
-        console.log(deleteresult, 'deleteresult')
-        // res.status(200).json(deleteresult)
         res.status(200).send({ id: addresses_id, message: 'Address deleted successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to delete the address.' })
@@ -203,19 +178,8 @@ const removeaddress = async (req, res) => {
 }
 
 const createOrUpdateAddress = async (req, res) => {
-    const mobileNo = req.user.mobile_num; // Assuming `req.user` contains authenticated user info
-
     try {
-        // Find the user based on their mobile number
-        const userInfo = await registration.findOne({
-            where: { mobile_num: mobileNo }
-        });
-
-        if (!userInfo) {
-            return res.status(404).json({ error: "User not found." });
-        }
-
-        const userId = userInfo.user_id; // Get the user's ID
+        const user_id = req.user.user_id;
 
         // Destructure the incoming request body
         const {
@@ -263,7 +227,7 @@ const createOrUpdateAddress = async (req, res) => {
             contact_name,
             mobile_num,
             address_type,
-            user_id: userId // Assign the user ID
+            user_id: user_id // Assign the user ID
         };
 
         // Add landmark if provided
@@ -288,13 +252,10 @@ const createOrUpdateAddress = async (req, res) => {
             existingAddress.set(addressData);
             await existingAddress.save();
 
-            console.log(existingAddress, 'Updated Address');
             return res.status(200).json({ message: 'Address updated successfully.', address: existingAddress });
         } else {
             // If no `addresses_id`, create a new address
             const newAddress = await addressUser.create(addressData);
-
-            console.log(newAddress, 'New Address');
             return res.status(201).json({ message: 'Address created successfully.', address: newAddress });
         }
     } catch (error) {
